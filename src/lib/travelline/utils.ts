@@ -15,7 +15,22 @@ export function sanitizeName(name: string | undefined): string {
 		.trim()
 		.replace(/[*\u002A\u2217\uFF0A]/g, '')
 		.replace(/[-]/g, '')
+}
+
+/**
+ * Sanitizes a tariff name by stripping leading and trailing spaces, dashes, and special characters
+ * @param tariff The tariff name to sanitize
+ * @returns The cleaned tariff string
+ */
+export function sanitizeTariff(tariff: string | undefined): string {
+	if (!tariff) {
+		return ''
+	}
+
+	return tariff
 		.trim()
+		.replace(/[*\u002A\u2217\uFF0A]/g, '')
+		.replace(/[--]/g, '')
 }
 
 /**

@@ -3,6 +3,7 @@ import type { RawTravelLineBooking } from './types.ts'
 import ExcelJS from 'exceljs'
 
 import { TRAVELLINE_COLUMN_ORDER } from './types.ts'
+import { sanitizeTariff } from './utils.ts'
 
 /**
  * Options for writing TravelLine bookings to Excel
@@ -51,6 +52,7 @@ const COLUMN_WIDTHS: Record<string, number> = {
  * Modern color palette for Excel styling
  */
 const COLORS = {
+	dataRowEmpty: 'FFFFFEF0', // Very light yellowish pastel for rows with empty values
 	// Header colors - modern dark blue gradient
 	headerBg: 'FF2C3E50', // Dark slate blue
 	headerText: 'FFFFFFFF', // White
@@ -182,7 +184,11 @@ export async function writeTravelLineBookings(
 		const isEvenRow = rowIndex % 2 === 0
 		const rowData: unknown[] = []
 		for (const column of TRAVELLINE_COLUMN_ORDER) {
-			const value = booking[column]
+			let value = booking[column]
+			// Sanitize tariff name
+			if (column === 'Тарифный план (*)' && typeof value === 'string') {
+				value = sanitizeTariff(value)
+			}
 			// Handle date columns using Temporal API
 			// Important: We treat timezone-naive date strings as UTC to avoid timezone shifts
 			// ExcelJS stores dates internally and Excel displays them according to user's timezone
@@ -291,8 +297,33 @@ export async function writeTravelLineBookings(
 		}
 		const row = worksheet.addRow(rowData)
 
+		// Check if row should be highlighted (empty cost, paid, or any name part)
+		const cost = booking['Стоимость (*)']
+		const paid = booking['Оплачено']
+		const lastName = booking['Фамилия гостя (*)']
+		const firstName = booking['Имя гостя']
+		const middleName = booking['Отчество гостя']
+
+		const isEmpty =
+			cost === undefined ||
+			cost === null ||
+			paid === undefined ||
+			paid === null ||
+			!lastName ||
+			lastName === '' ||
+			!firstName ||
+			firstName === '' ||
+			!middleName ||
+			middleName === ''
+
 		// Apply modern styling to data rows
-		const rowBgColor = isEvenRow ? COLORS.dataRowEven : COLORS.dataRowOdd
+		// Use light gray background if any required field is empty, otherwise use alternating colors
+		const rowBgColor = isEmpty
+			? COLORS.dataRowEmpty // Light gray for rows with empty values
+			: isEvenRow
+				? COLORS.dataRowEven
+				: COLORS.dataRowOdd
+
 		row.fill = {
 			type: 'pattern',
 			pattern: 'solid',
