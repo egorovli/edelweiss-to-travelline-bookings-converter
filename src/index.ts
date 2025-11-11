@@ -1,6 +1,12 @@
 import 'temporal-polyfill/global'
 
-import type { EdelweissBooking, RawEdelweissBooking } from './types.ts'
+import type {
+	EdelweissBooking,
+	RawEdelweissBooking,
+	RawTravelLineBooking,
+	TravelLineBooking
+} from './types.ts'
+import { TRAVELLINE_COLUMN_ORDER } from './types.ts'
 
 import * as fs from 'node:fs'
 import { Readable } from 'node:stream'
@@ -216,6 +222,277 @@ function parseBookingRow(raw: RawEdelweissBooking): EdelweissBooking {
 }
 
 /**
+ * Configuration for generating TravelLine bookings
+ */
+interface GenerateTravelLineBookingsOptions {
+	/**
+	 * Function to map room number to category name
+	 * @param roomNumber Room number from Edelweiss booking
+	 * @param booking Full Edelweiss booking object for context
+	 * @returns Category name for the room
+	 */
+	roomCategoryMapper: (roomNumber: string | undefined, booking: EdelweissBooking) => string
+
+	/**
+	 * Function to determine check-in time based on booking data
+	 * @param booking Edelweiss booking object
+	 * @returns Time string in HH:mm format (e.g., "12:00")
+	 * @default "12:00"
+	 */
+	getCheckInTime?: (booking: EdelweissBooking) => string
+
+	/**
+	 * Function to determine check-out time based on booking data
+	 * @param booking Edelweiss booking object
+	 * @returns Time string in HH:mm format (e.g., "12:00")
+	 * @default "12:00"
+	 */
+	getCheckOutTime?: (booking: EdelweissBooking) => string
+
+	/**
+	 * Default currency if not specified in booking
+	 * @default "RUB"
+	 */
+	defaultCurrency?: string
+}
+
+/**
+ * Parses a Russian name into last name, first name, and patronymic
+ * Assumes format: "Last First Patronymic" or "Last First" or "Last"
+ */
+function parseRussianName(name: string | undefined): {
+	lastName: string
+	firstName?: string
+	middleName?: string
+} {
+	if (!name) {
+		return { lastName: '' }
+	}
+
+	const parts = name.trim().split(/\s+/).filter((p) => p.length > 0)
+
+	if (parts.length === 0) {
+		return { lastName: '' }
+	}
+
+	if (parts.length === 1) {
+		return { lastName: parts[0] ?? '' }
+	}
+
+	if (parts.length === 2) {
+		return {
+			lastName: parts[0] ?? '',
+			firstName: parts[1]
+		}
+	}
+
+	// 3 or more parts: Last First Middle
+	return {
+		lastName: parts[0] ?? '',
+		firstName: parts[1],
+		middleName: parts.slice(2).join(' ')
+	}
+}
+
+/**
+ * Converts a date string (DD.MM.YY) to a datetime string (YYYY-MM-DD HH:mm:ss)
+ */
+function formatDateTime(dateStr: string | undefined, timeStr: string): string | undefined {
+	if (!dateStr) {
+		return undefined
+	}
+
+	const date = parseDate(dateStr)
+	if (!date) {
+		return undefined
+	}
+
+	// Format as YYYY-MM-DD HH:mm:ss
+	const year = date.year.toString().padStart(4, '0')
+	const month = date.month.toString().padStart(2, '0')
+	const day = date.day.toString().padStart(2, '0')
+
+	return `${year}-${month}-${day} ${timeStr}:00`
+}
+
+/**
+ * Converts an Edelweiss booking to a TravelLine booking
+ */
+function convertToTravelLineBooking(
+	booking: EdelweissBooking,
+	options: GenerateTravelLineBookingsOptions
+): TravelLineBooking | null {
+	// Validate required fields
+	if (!booking.bookingId || !booking.checkIn || !booking.checkOut || !booking.adults) {
+		return null
+	}
+
+	// Get room category
+	const roomCategory = options.roomCategoryMapper(booking.roomNumber, booking)
+
+	// Get check-in/check-out times
+	const checkInTime = options.getCheckInTime?.(booking) ?? '12:00'
+	const checkOutTime = options.getCheckOutTime?.(booking) ?? '12:00'
+
+	// Format dates with times
+	const checkInDateTime = formatDateTime(booking.checkIn, checkInTime)
+	const checkOutDateTime = formatDateTime(booking.checkOut, checkOutTime)
+
+	if (!checkInDateTime || !checkOutDateTime) {
+		return null
+	}
+
+	// Parse payer name
+	const nameParts = parseRussianName(booking.payerName)
+
+	// Validate required guest last name
+	if (!nameParts.lastName) {
+		return null
+	}
+
+	// Build TravelLine booking
+	const travelLineBooking: TravelLineBooking = {
+		bookingNumber: booking.bookingId.toString(),
+		checkInDateTime,
+		checkOutDateTime,
+		roomCategory,
+		ratePlan: booking.tariff ?? '',
+		adults: booking.adults,
+		// Children field is optional - leave undefined if not provided
+		cost: booking.amountPaid ?? 0,
+		currency: booking.currency ?? options.defaultCurrency ?? 'RUB',
+		amountPaid: booking.amountPaid,
+		guestLastName: nameParts.lastName,
+		guestFirstName: nameParts.firstName,
+		guestMiddleName: nameParts.middleName
+	}
+
+	return travelLineBooking
+}
+
+/**
+ * Converts a TravelLine booking to raw format for Excel export
+ */
+function toRawTravelLineBooking(booking: TravelLineBooking): RawTravelLineBooking {
+	return {
+		'Номер бронирования (*)': booking.bookingNumber,
+		'Дата и время заезда (*)': typeof booking.checkInDateTime === 'string' 
+			? booking.checkInDateTime 
+			: booking.checkInDateTime.toISOString().replace('T', ' ').slice(0, 19),
+		'Дата и время выезда (*)': typeof booking.checkOutDateTime === 'string'
+			? booking.checkOutDateTime
+			: booking.checkOutDateTime.toISOString().replace('T', ' ').slice(0, 19),
+		'Категория номера (*)': booking.roomCategory,
+		'Тарифный план (*)': booking.ratePlan,
+		'Количество взрослых (*)': booking.adults,
+		'Количество детей': booking.children ?? null,
+		'Стоимость (*)': booking.cost,
+		'Валюта (*)': booking.currency,
+		Оплачено: booking.amountPaid ?? null,
+		'Фамилия гостя (*)': booking.guestLastName,
+		'Имя гостя': booking.guestFirstName ?? null,
+		'Отчество гостя': booking.guestMiddleName ?? null,
+		'Гражданство гостя': booking.guestNationality ?? null,
+		'Телефон гостя': booking.guestPhone ?? null,
+		'EMail гостя': booking.guestEmail ?? null
+	}
+}
+
+/**
+ * Generates TravelLine booking data from Edelweiss bookings
+ * Uses generator pattern for memory-efficient processing
+ *
+ * @param bookings Iterable of Edelweiss bookings
+ * @param options Configuration options
+ * @yields RawTravelLineBooking objects ready for Excel export
+ */
+export function* generateTravelLineBookings(
+	bookings: Iterable<EdelweissBooking>,
+	options: GenerateTravelLineBookingsOptions
+): Generator<RawTravelLineBooking, void, unknown> {
+	for (const booking of bookings) {
+		const travelLineBooking = convertToTravelLineBooking(booking, options)
+		if (travelLineBooking) {
+			yield toRawTravelLineBooking(travelLineBooking)
+		}
+	}
+}
+
+/**
+ * Options for writing TravelLine bookings to Excel
+ */
+interface WriteTravelLineBookingsOptions {
+	/**
+	 * Output file path. If not provided, writes to stdout
+	 */
+	outputPath?: string
+
+	/**
+	 * Sheet name for the Excel file
+	 * @default "Лист1"
+	 */
+	sheetName?: string
+}
+
+/**
+ * Writes TravelLine bookings to Excel file or stdout
+ *
+ * @param bookings Iterable of RawTravelLineBooking objects
+ * @param options Write options
+ */
+export async function writeTravelLineBookings(
+	bookings: Iterable<RawTravelLineBooking>,
+	options: WriteTravelLineBookingsOptions = {}
+): Promise<void> {
+	const { outputPath, sheetName = 'Лист1' } = options
+
+	// Collect bookings into array (needed for XLSX)
+	const bookingsArray: RawTravelLineBooking[] = []
+	for (const booking of bookings) {
+		bookingsArray.push(booking)
+	}
+
+	if (bookingsArray.length === 0) {
+		throw new Error('No bookings to write')
+	}
+
+	// Create worksheet data with headers in correct order
+	const worksheetData: unknown[][] = []
+
+	// Add header row
+	worksheetData.push([...TRAVELLINE_COLUMN_ORDER])
+
+	// Add data rows in correct column order
+	for (const booking of bookingsArray) {
+		const row: unknown[] = []
+		for (const column of TRAVELLINE_COLUMN_ORDER) {
+			const value = booking[column]
+			// Convert Date objects to strings
+			if (value instanceof Date) {
+				row.push(value.toISOString().replace('T', ' ').slice(0, 19))
+			} else {
+				row.push(value ?? '')
+			}
+		}
+		worksheetData.push(row)
+	}
+
+	// Create workbook and worksheet
+	const worksheet = XLSX.utils.aoa_to_sheet(worksheetData)
+	const workbook = XLSX.utils.book_new()
+	XLSX.utils.book_append_sheet(workbook, worksheet, sheetName)
+
+	// Write to file or stdout
+	if (outputPath) {
+		XLSX.writeFile(workbook, outputPath)
+	} else {
+		// Write to stdout as buffer
+		const buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' })
+		process.stdout.write(buffer)
+	}
+}
+
+/**
  * Checks if a row starting at a given column index matches the expected headers
  */
 function matchesHeaders(row: string[], startCol: number): boolean {
@@ -307,8 +584,13 @@ convert.action(async function convert(options: Options): Promise<void> {
 		}
 	}
 
-	console.log('Convert command executed', options.input || 'stdin')
-	console.log('Input size:', input.length, 'bytes')
+	const isStdout = !options?.output
+
+	// Log to stderr to avoid interfering with stdout when piping
+	if (!isStdout) {
+		console.log('Convert command executed', options.input || 'stdin')
+		console.log('Input size:', input.length, 'bytes')
+	}
 
 	const workbook = XLSX.read(input, { type: 'buffer' })
 
@@ -323,13 +605,15 @@ convert.action(async function convert(options: Options): Promise<void> {
 		process.exit(1)
 	}
 
-	console.log('Found worksheet:', location.worksheetName)
-	console.log('Starting row:', location.startRow + 1) // Convert to 1-based for display
-	console.log('Starting column:', location.startColumn + 1) // Convert to 1-based for display
-	console.log(
-		'Headers found at:',
-		XLSX.utils.encode_cell({ r: location.startRow, c: location.startColumn })
-	)
+	if (!isStdout) {
+		console.log('Found worksheet:', location.worksheetName)
+		console.log('Starting row:', location.startRow + 1) // Convert to 1-based for display
+		console.log('Starting column:', location.startColumn + 1) // Convert to 1-based for display
+		console.log(
+			'Headers found at:',
+			XLSX.utils.encode_cell({ r: location.startRow, c: location.startColumn })
+		)
+	}
 
 	// Extract data rows
 	const worksheet = workbook.Sheets[location.worksheetName]
@@ -427,49 +711,46 @@ convert.action(async function convert(options: Options): Promise<void> {
 		bookings.push(booking)
 	}
 
-	console.log(`\nParsed ${bookings.length} booking entries`)
+	if (!isStdout) {
+		console.log(`\nParsed ${bookings.length} booking entries`)
+	}
 
-	// Display first 5 parsed bookings for verification
-	console.log('\n=== Sample Parsed Bookings ===')
-	for (let i = 0; i < Math.min(5, bookings.length); i++) {
-		const booking = bookings[i]
-		if (!booking) {
-			continue
+	if (bookings.length === 0) {
+		console.error('Error: No valid bookings found to convert')
+		process.exit(1)
+	}
+
+	// Default room category mapper - uses room number as category
+	// This can be customized via options in the future
+	const roomCategoryMapper = (roomNumber: string | undefined): string => {
+		if (!roomNumber) {
+			return 'Не указано'
 		}
+		return roomNumber.trim() || 'Не указано'
+	}
 
-		const parsedDate = booking.createdDate ? parseDate(booking.createdDate) : undefined
+	// Generate TravelLine bookings
+	const travelLineBookings = generateTravelLineBookings(bookings, {
+		roomCategoryMapper,
+		getCheckInTime: () => '12:00', // Default check-in time
+		getCheckOutTime: () => '12:00', // Default check-out time
+		defaultCurrency: 'RUB'
+	})
 
-		const checkInParsed = booking.checkIn ? parseDate(booking.checkIn) : undefined
-		const checkOutParsed = booking.checkOut ? parseDate(booking.checkOut) : undefined
-		const calculatedNights =
-			booking.checkIn && booking.checkOut
-				? calculateNights(booking.checkIn, booking.checkOut)
-				: undefined
+	// Write to output file or stdout
+	try {
+		await writeTravelLineBookings(travelLineBookings, {
+			outputPath: options?.output,
+			sheetName: 'Лист1'
+		})
 
-		console.log(`\nBooking ${i + 1}:`)
-		console.log(`  Row Number: ${booking.rowNumber ?? 'undefined'}`)
-		console.log(`  Booking ID: ${booking.bookingId ?? 'undefined'}`)
-		console.log(
-			`  Created Date: ${booking.createdDate ?? 'undefined'}${parsedDate ? ` (${parsedDate.toString()})` : ''}`
-		)
-		console.log(`  Room Number: ${booking.roomNumber ?? 'undefined'}`)
-		console.log(`  Payer Name: ${booking.payerName ?? 'undefined'}`)
-		console.log(`  Organization: ${booking.organization ?? 'undefined'}`)
-		console.log(`  Gender: ${booking.gender ?? 'undefined'}`)
-		console.log(`  Adults: ${booking.adults ?? 'undefined'}`)
-		console.log(
-			`  Check-in: ${booking.checkIn ?? 'undefined'}${checkInParsed ? ` (${checkInParsed.toString()})` : ''}`
-		)
-		console.log(
-			`  Check-out: ${booking.checkOut ?? 'undefined'}${checkOutParsed ? ` (${checkOutParsed.toString()})` : ''}`
-		)
-		console.log(
-			`  Nights: ${booking.nights ?? 'undefined'}${calculatedNights !== undefined && calculatedNights !== booking.nights ? ` (calculated: ${calculatedNights})` : ''}`
-		)
-		console.log(`  Tariff: ${booking.tariff ?? 'undefined'}`)
-		console.log(
-			`  Amount Paid: ${booking.amountPaid !== undefined ? `${booking.amountPaid} ${booking.currency}` : 'undefined'}`
-		)
+		if (options?.output) {
+			console.log(`\nSuccessfully wrote ${bookings.length} bookings to: ${options.output}`)
+		}
+		// When writing to stdout, don't log anything to avoid interfering with binary data
+	} catch (error) {
+		console.error('Error writing TravelLine bookings:', error instanceof Error ? error.message : String(error))
+		process.exit(1)
 	}
 })
 
