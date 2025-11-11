@@ -20,35 +20,69 @@ export interface WriteTravelLineBookingsOptions {
 	sheetName?: string
 }
 
+function toPoints(width: number): number {
+	return Math.round(width / 5.8)
+}
+
 /**
  * Column width configuration for TravelLine columns
  * Widths are in Excel character units (approximate)
  */
 const COLUMN_WIDTHS: Record<string, number> = {
-	'Номер бронирования (*)': 20,
-	'Дата и время заезда (*)': 20,
-	'Дата и время выезда (*)': 20,
-	'Категория номера (*)': 25,
-	'Тарифный план (*)': 20,
-	'Количество взрослых (*)': 12,
-	'Количество детей': 12,
-	'Стоимость (*)': 15,
-	'Валюта (*)': 10,
-	Оплачено: 15,
-	'Фамилия гостя (*)': 20,
-	'Имя гостя': 15,
-	'Отчество гостя': 15,
-	'Гражданство гостя': 15,
-	'Телефон гостя': 18,
-	'EMail гостя': 25
+	'Номер бронирования (*)': toPoints(100),
+	'Дата и время заезда (*)': toPoints(100),
+	'Дата и время выезда (*)': toPoints(100), // Increased from 20 to fit text
+	'Категория номера (*)': toPoints(80),
+	'Тарифный план (*)': toPoints(75),
+	'Количество взрослых (*)': toPoints(75), // Increased from 12 to fit long header text
+	'Количество детей': toPoints(75), // Increased from 12 to fit text
+	'Стоимость (*)': toPoints(80),
+	'Валюта (*)': toPoints(65),
+	'Оплачено': toPoints(80),
+	'Фамилия гостя (*)': toPoints(80),
+	'Имя гостя': toPoints(80),
+	'Отчество гостя': toPoints(80),
+	'Гражданство гостя': toPoints(80), // Increased from 15 to fit text
+	'Телефон гостя': toPoints(80),
+	'EMail гостя': toPoints(80)
 }
+
+/**
+ * Modern color palette for Excel styling
+ */
+const COLORS = {
+	// Header colors - modern dark blue gradient
+	headerBg: 'FF2C3E50', // Dark slate blue
+	headerText: 'FFFFFFFF', // White
+	headerBorder: 'FF1A252F', // Darker border
+
+	// Data row colors - alternating for readability
+	dataRowEven: 'FFFFFFFF', // White
+	dataRowOdd: 'FFF8F9FA', // Very light gray
+	dataBorder: 'FFE1E4E8', // Light gray border
+
+	// Accent colors
+	accent: 'FF3498DB', // Modern blue
+	accentLight: 'FFEBF5FB' // Very light blue
+} as const
+
+/**
+ * Typography configuration
+ */
+const TYPOGRAPHY = {
+	headerFont: 'Helvetica Neue',
+	dataFont: 'Helvetica Neue',
+	headerSize: 11,
+	dataSize: 10
+} as const
 
 /**
  * Get number format for a column
  */
 function getNumberFormat(columnName: string): string | undefined {
 	if (columnName === 'Дата и время заезда (*)' || columnName === 'Дата и время выезда (*)') {
-		return 'yyyy-mm-dd hh:mm:ss'
+		// Format: date and time without seconds (e.g., "2024-01-15 14:30")
+		return 'yyyy-mm-dd hh:mm'
 	}
 	if (columnName === 'Стоимость (*)' || columnName === 'Оплачено') {
 		return '#,##0.00'
@@ -95,33 +129,34 @@ export async function writeTravelLineBookings(
 			}) as { header: string; key: string; width: number }
 	)
 
-	// Style header row
+	// Style header row with modern design
 	const headerRow = worksheet.getRow(1)
 	headerRow.font = {
 		bold: true,
-		size: 11,
-		name: 'Calibri',
-		color: { argb: 'FFFFFFFF' }
+		size: TYPOGRAPHY.headerSize,
+		name: TYPOGRAPHY.headerFont,
+		color: { argb: COLORS.headerText }
 	}
 	headerRow.fill = {
 		type: 'pattern',
 		pattern: 'solid',
-		fgColor: { argb: 'FF4472C4' } // Blue background
+		fgColor: { argb: COLORS.headerBg }
 	}
 	headerRow.alignment = {
 		vertical: 'middle',
 		horizontal: 'center',
 		wrapText: true
 	}
-	headerRow.height = 25
 
-	// Apply borders to header row
+	headerRow.height = 50
+
+	// Apply modern borders to header row
 	headerRow.eachCell({ includeEmpty: true }, cell => {
 		cell.border = {
-			top: { style: 'thin', color: { argb: 'FF000000' } },
-			left: { style: 'thin', color: { argb: 'FF000000' } },
-			bottom: { style: 'thin', color: { argb: 'FF000000' } },
-			right: { style: 'thin', color: { argb: 'FF000000' } }
+			top: { style: 'thin', color: { argb: COLORS.headerBorder } },
+			left: { style: 'thin', color: { argb: COLORS.headerBorder } },
+			bottom: { style: 'medium', color: { argb: COLORS.headerBorder } },
+			right: { style: 'thin', color: { argb: COLORS.headerBorder } }
 		}
 	})
 
@@ -138,8 +173,13 @@ export async function writeTravelLineBookings(
 		}
 	}
 
-	// Add data rows
-	for (const booking of bookingsArray) {
+	// Add data rows with modern styling
+	for (let rowIndex = 0; rowIndex < bookingsArray.length; rowIndex++) {
+		const booking = bookingsArray[rowIndex]
+		if (!booking) {
+			continue
+		}
+		const isEvenRow = rowIndex % 2 === 0
 		const rowData: unknown[] = []
 		for (const column of TRAVELLINE_COLUMN_ORDER) {
 			const value = booking[column]
@@ -251,18 +291,56 @@ export async function writeTravelLineBookings(
 		}
 		const row = worksheet.addRow(rowData)
 
-		// Apply borders to data rows
-		row.eachCell({ includeEmpty: true }, cell => {
+		// Apply modern styling to data rows
+		const rowBgColor = isEvenRow ? COLORS.dataRowEven : COLORS.dataRowOdd
+		row.fill = {
+			type: 'pattern',
+			pattern: 'solid',
+			fgColor: { argb: rowBgColor }
+		}
+
+		// Apply modern borders and alignment to data rows
+		row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
 			cell.border = {
-				top: { style: 'thin', color: { argb: 'FFD9D9D9' } },
-				left: { style: 'thin', color: { argb: 'FFD9D9D9' } },
-				bottom: { style: 'thin', color: { argb: 'FFD9D9D9' } },
-				right: { style: 'thin', color: { argb: 'FFD9D9D9' } }
+				top: { style: 'thin', color: { argb: COLORS.dataBorder } },
+				left: { style: 'thin', color: { argb: COLORS.dataBorder } },
+				bottom: { style: 'thin', color: { argb: COLORS.dataBorder } },
+				right: { style: 'thin', color: { argb: COLORS.dataBorder } }
+			}
+
+			// Apply appropriate alignment based on column type
+			const columnName = TRAVELLINE_COLUMN_ORDER[colNumber - 1]
+			if (columnName) {
+				if (
+					columnName === 'Стоимость (*)' ||
+					columnName === 'Оплачено' ||
+					columnName === 'Количество взрослых (*)' ||
+					columnName === 'Количество детей'
+				) {
+					// Right-align numbers
+					cell.alignment = { horizontal: 'right', vertical: 'middle' }
+				} else if (
+					columnName === 'Дата и время заезда (*)' ||
+					columnName === 'Дата и время выезда (*)'
+				) {
+					// Center-align dates
+					cell.alignment = { horizontal: 'center', vertical: 'middle' }
+				} else {
+					// Left-align text
+					cell.alignment = { horizontal: 'left', vertical: 'middle' }
+				}
+			}
+
+			// Apply modern font styling
+			cell.font = {
+				name: TYPOGRAPHY.dataFont,
+				size: TYPOGRAPHY.dataSize,
+				color: { argb: 'FF2C3E50' } // Dark text for readability
 			}
 		})
 
 		// Set row height
-		row.height = 18
+		row.height = 20
 	}
 
 	// Freeze header row
