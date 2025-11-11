@@ -171,4 +171,13 @@ Error messages are written to `stderr` to avoid interfering with binary output w
 
 ## License
 
-Private project - not for public distribution.
+This project is licensed under the MIT License with a Commercial Attribution Clause.
+
+**Summary:**
+- ✅ Free to use, modify, and distribute for any purpose
+- ✅ No liability - use at your own risk
+- 📝 **Commercial use**: If you use this code in a commercial project or earn money with it, please:
+  - Provide attribution to the original author
+  - "Buy the author a beer" - make a reasonable contribution to support the project
+
+See [LICENSE.md](LICENSE.md) for full license text.
