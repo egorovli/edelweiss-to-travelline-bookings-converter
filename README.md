@@ -4,7 +4,7 @@ A command-line tool for converting booking data from Edelweiss format to TravelL
 
 ## Overview
 
-This converter processes Edelweiss booking spreadsheets and transforms them into the TravelLine import format. It automatically detects worksheets, parses booking entries, filters organizational bookings, and generates properly formatted Excel output ready for TravelLine import.
+This converter processes [Edelweiss](https://www.edelweiss-soft.ru/) (PMS) booking spreadsheets and transforms them into the [TravelLine](https://www.travelline.ru/) (channel manager) import format. It automatically detects worksheets, parses booking entries, filters organizational bookings, and generates properly formatted Excel output ready for TravelLine import.
 
 ## Features
 
@@ -27,30 +27,37 @@ bun install
 
 ## Usage
 
-### Basic Usage
+### Recommended Usage (stdin/stdout)
 
-Convert an Edelweiss Excel file to TravelLine format:
+The most flexible way to use the converter is via stdin/stdout piping:
 
 ```bash
-bun run start -- --input ./fixtures/sample.xlsx --output ./out/bookings.xlsx
+cat input.xlsx | bun start -- convert > output.xlsx
 ```
 
-### Input from File, Output to stdout
+This approach allows you to:
+- Use any file path for input and output
+- Integrate with shell scripts and pipelines
+- Avoid temporary files
+
+### Alternative Usage Options
+
+**Input from file, output to file:**
 
 ```bash
-bun run start -- --input ./fixtures/sample.xlsx | hexdump -C | head
+bun start -- --input ./fixtures/sample.xlsx --output ./out/bookings.xlsx
 ```
 
-### Input from stdin, Output to File
+**Input from stdin, output to file:**
 
 ```bash
-cat input.xlsx | bun run start -- --output output.xlsx
+cat input.xlsx | bun start -- --output output.xlsx
 ```
 
-### Input and Output via stdin/stdout
+**Input from file, output to stdout:**
 
 ```bash
-cat input.xlsx | bun run start -- > output.xlsx
+bun start -- --input ./fixtures/sample.xlsx | hexdump -C | head
 ```
 
 ## Command-Line Options
@@ -108,7 +115,7 @@ src/
 
 ### Scripts
 
-- `bun run start` - Run the converter CLI
+- `bun start` - Run the converter CLI
 - `bun run lint` - Run Biome linter in check mode
 - `bun run lint:fix` - Run Biome linter with auto-fix
 
