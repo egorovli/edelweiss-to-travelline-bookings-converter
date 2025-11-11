@@ -1,5 +1,5 @@
 import type { EdelweissBooking } from '../edelweiss/types.ts'
-import type { TravelLineBooking } from './types.ts'
+import type { RawTravelLineBooking, TravelLineBooking } from './types.ts'
 
 import { formatDateTime, parseRussianName } from './utils.ts'
 
@@ -96,15 +96,10 @@ export function convertToTravelLineBooking(
 /**
  * Converts a TravelLine booking to raw format for Excel export
  */
-export function toRawTravelLineBooking(
-	booking: TravelLineBooking
-): import('./types.ts').RawTravelLineBooking {
+export function toRawTravelLineBooking(booking: TravelLineBooking): RawTravelLineBooking {
 	// If cost is 0 and amountPaid is undefined, treat cost as missing data
 	// This prevents writing 0 when there's no actual cost data
-	const cost =
-		booking.cost === 0 && booking.amountPaid === undefined
-			? undefined
-			: booking.cost
+	const cost = booking.cost === 0 && booking.amountPaid === undefined ? undefined : booking.cost
 
 	// If cost is empty, currency should also be empty
 	const currency = cost === undefined ? undefined : booking.currency
@@ -129,7 +124,9 @@ export function toRawTravelLineBooking(
 		'Фамилия гостя (*)': booking.guestLastName,
 		...(booking.guestFirstName !== undefined && { 'Имя гостя': booking.guestFirstName }),
 		...(booking.guestMiddleName !== undefined && { 'Отчество гостя': booking.guestMiddleName }),
-		...(booking.guestNationality !== undefined && { 'Гражданство гостя': booking.guestNationality }),
+		...(booking.guestNationality !== undefined && {
+			'Гражданство гостя': booking.guestNationality
+		}),
 		...(booking.guestPhone !== undefined && { 'Телефон гостя': booking.guestPhone }),
 		...(booking.guestEmail !== undefined && { 'EMail гостя': booking.guestEmail })
 	}
@@ -146,7 +143,7 @@ export function toRawTravelLineBooking(
 export function* generateTravelLineBookings(
 	bookings: Iterable<EdelweissBooking>,
 	options: GenerateTravelLineBookingsOptions
-): Generator<import('./types.ts').RawTravelLineBooking, void, unknown> {
+): Generator<RawTravelLineBooking, void, unknown> {
 	for (const booking of bookings) {
 		const travelLineBooking = convertToTravelLineBooking(booking, options)
 		if (travelLineBooking) {

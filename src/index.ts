@@ -107,6 +107,10 @@ convert.action(async function convert(options: Options): Promise<void> {
 		console.log(`\nParsed ${bookings.length} booking entries`)
 	}
 
+	bookings = bookings.filter(
+		booking => !booking.organization || ['-', 'НЕТ'].includes(booking.organization)
+	)
+
 	if (bookings.length === 0) {
 		console.error('Error: No valid bookings found to convert')
 		process.exit(1)
@@ -118,14 +122,27 @@ convert.action(async function convert(options: Options): Promise<void> {
 		if (!roomNumber) {
 			return 'Не указано'
 		}
-		return roomNumber.trim() || 'Не указано'
+
+		const key = roomNumber.trim()
+		const map: Record<string, string> = {
+			'102': 'Стандарт'
+		}
+
+		return map[key] || key
 	}
 
 	// Generate TravelLine bookings
 	const travelLineBookings = travelline.generateTravelLineBookings(bookings, {
 		roomCategoryMapper,
-		getCheckInTime: () => '12:00', // Default check-in time
-		getCheckOutTime: () => '12:00', // Default check-out time
+
+		getCheckInTime(booking) {
+			return booking.tariff?.toLowerCase().includes('апартамент') ? '15:00' : '14:00'
+		},
+
+		getCheckOutTime(booking) {
+			return '12:00'
+		},
+
 		defaultCurrency: 'RUB'
 	})
 
