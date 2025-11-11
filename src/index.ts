@@ -1,10 +1,14 @@
+import 'temporal-polyfill/global'
+
+import type { EdelweissBooking, RawEdelweissBooking } from './types.ts'
+
 import * as fs from 'node:fs'
 import { Readable } from 'node:stream'
 
 import { Command } from 'commander'
 import * as XLSX from 'xlsx'
 
-import type { EdelweissBooking, RawEdelweissBooking, ParsedDate, Gender } from './types.js'
+import { Gender } from './types.ts'
 
 XLSX.set_fs(fs)
 XLSX.stream.set_readable(Readable)
@@ -24,11 +28,11 @@ interface WorksheetLocation {
 const EXPECTED_HEADERS = ['№', 'Бронь', 'Создано', 'Номер', 'Плательщик', 'Организация'] as const
 
 /**
- * Parses a date string in DD.MM.YY format to a ParsedDate object
+ * Parses a date string in DD.MM.YY format to a Temporal.PlainDate object
  * @param dateStr Date string in format DD.MM.YY (e.g., "05.11.25")
- * @returns ParsedDate object or undefined if parsing fails
+ * @returns Temporal.PlainDate object or undefined if parsing fails
  */
-function parseDate(dateStr: string | null | undefined): ParsedDate | undefined {
+function parseDate(dateStr: string | null | undefined): Temporal.PlainDate | undefined {
 	if (!dateStr || typeof dateStr !== 'string') {
 		return undefined
 	}
@@ -48,19 +52,16 @@ function parseDate(dateStr: string | null | undefined): ParsedDate | undefined {
 	const year =
 		yearStr.length === 2 ? 2000 + Number.parseInt(yearStr, 10) : Number.parseInt(yearStr, 10)
 
-	// Validate date
+	// Validate basic ranges
 	if (day < 1 || day > 31 || month < 1 || month > 12 || year < 1900 || year > 2100) {
 		return undefined
 	}
 
-	const isoDate = `${year.toString().padStart(4, '0')}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`
-
-	return {
-		year,
-		month,
-		day,
-		isoDate,
-		original: trimmed
+	try {
+		// Temporal.PlainDate.from will validate the date (e.g., invalid dates like Feb 30)
+		return Temporal.PlainDate.from({ year, month, day })
+	} catch {
+		return undefined
 	}
 }
 
@@ -83,17 +84,15 @@ function calculateNights(
 		return undefined
 	}
 
-	const checkInTime = new Date(checkInDate.isoDate).getTime()
-	const checkOutTime = new Date(checkOutDate.isoDate).getTime()
+	// Use Temporal date arithmetic to calculate the difference
+	const difference = checkOutDate.since(checkInDate, { largestUnit: 'day' })
 
-	if (checkOutTime <= checkInTime) {
+	// If check-out is before or equal to check-in, return undefined
+	if (difference.sign <= 0) {
 		return undefined
 	}
 
-	const diffMs = checkOutTime - checkInTime
-	const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24))
-
-	return diffDays
+	return Number(difference.days)
 }
 
 /**
@@ -147,8 +146,10 @@ function parseBookingRow(raw: RawEdelweissBooking): EdelweissBooking {
 
 	// Parse gender (Пол) - М or Ж
 	const genderStr = raw['Пол']?.trim()
-	if (genderStr === 'М' || genderStr === 'Ж') {
-		result.gender = genderStr
+	if (genderStr === Gender.Male) {
+		result.gender = Gender.Male
+	} else if (genderStr === Gender.Female) {
+		result.gender = Gender.Female
 	}
 
 	// Parse adults (ВЗР)
@@ -449,7 +450,7 @@ convert.action(async function convert(options: Options): Promise<void> {
 		console.log(`  Row Number: ${booking.rowNumber ?? 'undefined'}`)
 		console.log(`  Booking ID: ${booking.bookingId ?? 'undefined'}`)
 		console.log(
-			`  Created Date: ${booking.createdDate ?? 'undefined'}${parsedDate ? ` (${parsedDate.isoDate})` : ''}`
+			`  Created Date: ${booking.createdDate ?? 'undefined'}${parsedDate ? ` (${parsedDate.toString()})` : ''}`
 		)
 		console.log(`  Room Number: ${booking.roomNumber ?? 'undefined'}`)
 		console.log(`  Payer Name: ${booking.payerName ?? 'undefined'}`)
@@ -457,10 +458,10 @@ convert.action(async function convert(options: Options): Promise<void> {
 		console.log(`  Gender: ${booking.gender ?? 'undefined'}`)
 		console.log(`  Adults: ${booking.adults ?? 'undefined'}`)
 		console.log(
-			`  Check-in: ${booking.checkIn ?? 'undefined'}${checkInParsed ? ` (${checkInParsed.isoDate})` : ''}`
+			`  Check-in: ${booking.checkIn ?? 'undefined'}${checkInParsed ? ` (${checkInParsed.toString()})` : ''}`
 		)
 		console.log(
-			`  Check-out: ${booking.checkOut ?? 'undefined'}${checkOutParsed ? ` (${checkOutParsed.isoDate})` : ''}`
+			`  Check-out: ${booking.checkOut ?? 'undefined'}${checkOutParsed ? ` (${checkOutParsed.toString()})` : ''}`
 		)
 		console.log(
 			`  Nights: ${booking.nights ?? 'undefined'}${calculatedNights !== undefined && calculatedNights !== booking.nights ? ` (calculated: ${calculatedNights})` : ''}`

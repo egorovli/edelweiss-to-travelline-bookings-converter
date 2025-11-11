@@ -1,7 +1,10 @@
 /**
  * Gender values (Пол)
  */
-export type Gender = 'М' | 'Ж'
+export enum Gender {
+	Male = 'М',
+	Female = 'Ж'
+}
 
 /**
  * Edelweiss booking entry from Excel file
@@ -113,45 +116,42 @@ export interface EdelweissBooking {
 export interface RawEdelweissBooking {
 	/** № */
 	'№': number | string | null
+
 	/** Бронь */
 	'Бронь': number | string | null
+
 	/** Создано */
 	'Создано': string | null
+
 	/** Номер */
 	'Номер': string | null
+
 	/** Плательщик */
 	'Плательщик': string | null
+
 	/** Организация */
 	'Организация': string | null
+
 	/** Пол (column G, index 6) */
 	'Пол': string | null
+
 	/** ВЗР - Взрослые (column H, index 7) */
 	'ВЗР': number | string | null
+
 	/** Заезд (column L, index 11) */
 	'Заезд': string | null
+
 	/** Выезд (column M, index 12) */
 	'Выезд': string | null
+
 	/** Сут. (column N, index 13) */
 	'Сут.': number | string | null
+
 	/** Tariff (column P, index 15, no header) */
 	tariff: string | null
+
 	/** Amount paid (column Q, index 16, no header) */
 	amountPaid: number | string | null
 }
 
-/**
- * Parsed date information from createdDate string
- */
-export interface ParsedDate {
-	/** Full year (4 digits) */
-	year: number
-	/** Month (1-12) */
-	month: number
-	/** Day (1-31) */
-	day: number
-	/** ISO date string (YYYY-MM-DD) */
-	isoDate: string
-	/** Original date string */
-	original: string
-}
-
+// ParsedDate interface removed - use Temporal.PlainDate instead
