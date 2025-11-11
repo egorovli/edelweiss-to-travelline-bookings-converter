@@ -4,7 +4,9 @@
 	"type": "module",
 	"private": true,
 	"scripts": {
-		"start": "bun run ./src/index.ts"
+		"start": "bun run ./src/index.ts",
+		"lint": "bunx --bun biome check .",
+		"lint:fix": "bun run lint --write"
 	},
 	"dependencies": {
 		"commander": "^14.0.2",

@@ -207,9 +207,20 @@
 			}
 		},
 		{
-			"includes": ["src/**/*"],
+			"includes": ["src/**/*", "lib/**/*"],
 			"javascript": {
 				"globals": ["Bun", "Temporal"]
+			},
+			"linter": {
+				"rules": {
+					"suspicious": {
+						"noConsole": "off",
+						"noEvolvingTypes": "off"
+					},
+					"complexity": {
+						"noExcessiveCognitiveComplexity": "off"
+					}
+				}
 			}
 		},
 		{
