@@ -1,111 +1,77 @@
----
-description: Use Bun instead of Node.js, npm, pnpm, or vite.
-globs: "*.ts, *.tsx, *.html, *.css, *.js, *.jsx, package.json"
-alwaysApply: false
----
+# CLAUDE.md
 
-Default to using Bun instead of Node.js.
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-- Use `bun <file>` instead of `node <file>` or `ts-node <file>`
-- Use `bun test` instead of `jest` or `vitest`
-- Use `bun build <file.html|file.ts|file.css>` instead of `webpack` or `esbuild`
-- Use `bun install` instead of `npm install` or `yarn install` or `pnpm install`
-- Use `bun run <script>` instead of `npm run <script>` or `yarn run <script>` or `pnpm run <script>`
-- Bun automatically loads .env, so don't use dotenv.
+## Project Overview
 
-## APIs
+This is a CLI tool that converts hotel booking data from Edelweiss Excel format to TravelLine Excel format. The tool reads Excel files with Russian headers, parses booking entries, and outputs formatted Excel files ready for TravelLine import.
 
-- `Bun.serve()` supports WebSockets, HTTPS, and routes. Don't use `express`.
-- `bun:sqlite` for SQLite. Don't use `better-sqlite3`.
-- `Bun.redis` for Redis. Don't use `ioredis`.
-- `Bun.sql` for Postgres. Don't use `pg` or `postgres.js`.
-- `WebSocket` is built-in. Don't use `ws`.
-- Prefer `Bun.file` over `node:fs`'s readFile/writeFile
-- Bun.$`ls` instead of execa.
+## Common Commands
 
-## Testing
+```bash
+# Run the converter
+bun run src/index.ts convert -i input.xlsx -o output.xlsx
 
-Use `bun test` to run tests.
+# Or use the shorthand
+bun start convert -i input.xlsx -o output.xlsx
 
-```ts#index.test.ts
-import { test, expect } from "bun:test";
+# Read from stdin, write to stdout
+cat input.xlsx | bun start > output.xlsx
 
-test("hello world", () => {
-  expect(1).toBe(1);
-});
+# Lint the codebase
+bun run lint
+
+# Auto-fix linting issues
+bun run lint:fix
 ```
 
-## Frontend
+## Architecture
 
-Use HTML imports with `Bun.serve()`. Don't use `vite`. HTML imports fully support React, CSS, Tailwind.
+The codebase is organized into modular libraries under `src/lib/`:
 
-Server:
+### `src/lib/edelweiss/`
+Handles reading and parsing Edelweiss booking Excel files:
+- **reader.ts** - Finds headers and reads raw booking data from Excel workbooks
+- **parser.ts** - Converts raw Excel rows into typed `EdelweissBooking` objects
+- **types.ts** - TypeScript interfaces matching Russian Excel headers
+- **utils.ts** - Date parsing and night calculation helpers
 
-```ts#index.ts
-import index from "./index.html"
+Key concept: The reader scans the workbook to find the starting position of headers (`№`, `Бронь`, `Создано`, `Номер`, `Плательщик`, `Организация`), then parses rows from that position.
 
-Bun.serve({
-  routes: {
-    "/": index,
-    "/api/users/:id": {
-      GET: (req) => {
-        return new Response(JSON.stringify({ id: req.params.id }));
-      },
-    },
-  },
-  // optional websocket support
-  websocket: {
-    open: (ws) => {
-      ws.send("Hello, world!");
-    },
-    message: (ws, message) => {
-      ws.send(message);
-    },
-    close: (ws) => {
-      // handle close
-    }
-  },
-  development: {
-    hmr: true,
-    console: true,
-  }
-})
-```
+### `src/lib/travelline/`
+Handles conversion to TravelLine format and Excel output:
+- **converter.ts** - Transforms `EdelweissBooking` objects into `TravelLineBooking` objects
+- **writer.ts** - Writes bookings to Excel in TravelLine import format
+- **types.ts** - TypeScript interfaces for TravelLine output with required column order (`TRAVELLINE_COLUMN_ORDER`)
+- **utils.ts** - Name parsing (Russian full names), sanitization, and date/time formatting
 
-HTML files can import .tsx, .jsx or .js files directly and Bun's bundler will transpile & bundle automatically. `<link>` tags can point to stylesheets and Bun's CSS bundler will bundle.
+Key concept: TravelLine requires specific column order and Russian headers with `(*)` markers for required fields. The `TRAVELLINE_COLUMN_ORDER` constant defines this exact order.
 
-```html#index.html
-<html>
-  <body>
-    <h1>Hello, world!</h1>
-    <script type="module" src="./frontend.tsx"></script>
-  </body>
-</html>
-```
+### `src/index.ts`
+CLI entry point using Commander.js:
+- Reads input from file or stdin
+- Configures conversion options (room category mapping, check-in/out times)
+- Filters bookings (excludes organization bookings)
+- Writes output to file or stdout
 
-With the following `frontend.tsx`:
+## Key Technical Details
 
-```tsx#frontend.tsx
-import React from "react";
+- **Temporal API**: Uses `temporal-polyfill` for date/time handling (imported globally in index.ts)
+- **Excel Processing**: Uses SheetJS (xlsx) library with Node.js compatibility shims for Bun
+- **Name Parsing**: Handles Russian full names (Фамилия Имя Отчество) with sanitization to remove asterisks and extra whitespace
+- **Room Mapping**: Configurable `roomCategoryMapper` function in index.ts for mapping room numbers to categories
 
-// import .css files directly and it works
-import './index.css';
+## Code Style
 
-import { createRoot } from "react-dom/client";
+- Use `undefined` instead of `null` for optional/missing values
+- Import ordering: type imports first, then built-ins, then external modules, then local imports
+- Use `import type { ... }` syntax, not `import { type ... }`
+- Separate import groups with blank lines
+- Use Biome for linting (not ESLint/Prettier)
 
-const root = createRoot(document.body);
+## Data Formats
 
-export default function Frontend() {
-  return <h1>Hello, world!</h1>;
-}
+**Edelweiss dates**: `DD.MM.YY` format (e.g., "30.11.25")
+**TravelLine dates**: `YYYY-MM-DD HH:mm:ss` format (e.g., "2025-11-30 14:00:00")
 
-root.render(<Frontend />);
-```
-
-Then, run index.ts
-
-```sh
-bun --hot ./index.ts
-```
-
-For more information, read the Bun API docs in `node_modules/bun-types/docs/**.md`.
+**Required TravelLine fields**: bookingNumber, checkInDateTime, checkOutDateTime, roomCategory, ratePlan, adults, cost, currency, guestLastName
