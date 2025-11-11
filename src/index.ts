@@ -257,19 +257,40 @@ interface GenerateTravelLineBookingsOptions {
 }
 
 /**
- * Parses a Russian name into last name, first name, and patronymic
- * Assumes format: "Last First Patronymic" or "Last First" or "Last"
+ * Sanitizes a name by removing special characters (including asterisks) and trimming whitespace
+ * @param name The name to sanitize
+ * @returns The cleaned name string
  */
-function parseRussianName(name: string | undefined): {
+function sanitizeName(name: string | undefined): string {
+	if (!name) {
+		return ''
+	}
+
+	// Trim and remove special characters (asterisks, etc.)
+	return name.trim().replace(/[*\u002A\u2217\uFF0A]/g, '').trim()
+}
+
+/**
+ * Parsed Russian name components
+ */
+interface ParsedRussianName {
 	lastName: string
 	firstName?: string
 	middleName?: string
-} {
+}
+
+/**
+ * Parses a Russian name into last name, first name, and patronymic
+ * Assumes format: "Last First Patronymic" or "Last First" or "Last"
+ * Removes special characters (including asterisks) before parsing
+ */
+function parseRussianName(name: string | undefined): ParsedRussianName {
 	if (!name) {
 		return { lastName: '' }
 	}
 
-	const parts = name.trim().split(/\s+/).filter((p) => p.length > 0)
+	const cleanedName = sanitizeName(name)
+	const parts = cleanedName.split(/\s+/).filter((p) => p.length > 0)
 
 	if (parts.length === 0) {
 		return { lastName: '' }
