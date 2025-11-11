@@ -44,10 +44,10 @@ export interface GenerateTravelLineBookingsOptions {
 export function convertToTravelLineBooking(
 	booking: EdelweissBooking,
 	options: GenerateTravelLineBookingsOptions
-): TravelLineBooking | null {
+): TravelLineBooking | undefined {
 	// Validate required fields
 	if (!booking.bookingId || !booking.checkIn || !booking.checkOut || !booking.adults) {
-		return null
+		return undefined
 	}
 
 	// Get room category
@@ -62,7 +62,7 @@ export function convertToTravelLineBooking(
 	const checkOutDateTime = formatDateTime(booking.checkOut, checkOutTime)
 
 	if (!checkInDateTime || !checkOutDateTime) {
-		return null
+		return undefined
 	}
 
 	// Parse payer name
@@ -70,7 +70,7 @@ export function convertToTravelLineBooking(
 
 	// Validate required guest last name
 	if (!nameParts.lastName) {
-		return null
+		return undefined
 	}
 
 	// Build TravelLine booking
@@ -99,15 +99,15 @@ export function convertToTravelLineBooking(
 export function toRawTravelLineBooking(
 	booking: TravelLineBooking
 ): import('./types.ts').RawTravelLineBooking {
-	// If cost is 0 and amountPaid is undefined/null, treat cost as missing data
+	// If cost is 0 and amountPaid is undefined, treat cost as missing data
 	// This prevents writing 0 when there's no actual cost data
 	const cost =
-		booking.cost === 0 && (booking.amountPaid === undefined || booking.amountPaid === null)
-			? null
+		booking.cost === 0 && booking.amountPaid === undefined
+			? undefined
 			: booking.cost
 
 	// If cost is empty, currency should also be empty
-	const currency = cost === null ? null : booking.currency
+	const currency = cost === undefined ? undefined : booking.currency
 
 	return {
 		'Номер бронирования (*)': booking.bookingNumber,
@@ -122,16 +122,16 @@ export function toRawTravelLineBooking(
 		'Категория номера (*)': booking.roomCategory,
 		'Тарифный план (*)': booking.ratePlan,
 		'Количество взрослых (*)': booking.adults,
-		'Количество детей': booking.children ?? null,
-		'Стоимость (*)': cost,
-		'Валюта (*)': currency,
-		Оплачено: booking.amountPaid ?? null,
+		...(booking.children !== undefined && { 'Количество детей': booking.children }),
+		...(cost !== undefined && { 'Стоимость (*)': cost }),
+		...(currency !== undefined && { 'Валюта (*)': currency }),
+		...(booking.amountPaid !== undefined && { Оплачено: booking.amountPaid }),
 		'Фамилия гостя (*)': booking.guestLastName,
-		'Имя гостя': booking.guestFirstName ?? null,
-		'Отчество гостя': booking.guestMiddleName ?? null,
-		'Гражданство гостя': booking.guestNationality ?? null,
-		'Телефон гостя': booking.guestPhone ?? null,
-		'EMail гостя': booking.guestEmail ?? null
+		...(booking.guestFirstName !== undefined && { 'Имя гостя': booking.guestFirstName }),
+		...(booking.guestMiddleName !== undefined && { 'Отчество гостя': booking.guestMiddleName }),
+		...(booking.guestNationality !== undefined && { 'Гражданство гостя': booking.guestNationality }),
+		...(booking.guestPhone !== undefined && { 'Телефон гостя': booking.guestPhone }),
+		...(booking.guestEmail !== undefined && { 'EMail гостя': booking.guestEmail })
 	}
 }
 

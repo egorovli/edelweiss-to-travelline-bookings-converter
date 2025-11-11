@@ -147,19 +147,19 @@ export function readEdelweissBookings(options: ReadEdelweissBookingsOptions): Ed
 		// All columns are relative to their found positions in the header row
 		const baseCol = location.startColumn
 		const rawBooking: RawEdelweissBooking = {
-			'№': row[baseCol + 0] || null,
-			'Бронь': row[baseCol + 1] || null,
-			'Создано': row[baseCol + 2] || null,
-			'Номер': row[baseCol + 3] || null,
-			'Плательщик': row[baseCol + 4] || null,
-			'Организация': row[baseCol + 5] || null,
-			'Пол': genderCol !== undefined ? row[genderCol] || null : null,
-			'ВЗР': adultsCol !== undefined ? row[adultsCol] || null : null,
-			'Заезд': checkInCol !== undefined ? row[checkInCol] || null : null,
-			'Выезд': checkOutCol !== undefined ? row[checkOutCol] || null : null,
-			'Сут.': nightsCol !== undefined ? row[nightsCol] || null : null,
-			tariff: tariffCol !== undefined ? row[tariffCol] || null : null,
-			amountPaid: amountCol !== undefined ? row[amountCol] || null : null
+			...(row[baseCol + 0] && { '№': row[baseCol + 0] }),
+			...(row[baseCol + 1] && { 'Бронь': row[baseCol + 1] }),
+			...(row[baseCol + 2] && { 'Создано': row[baseCol + 2] }),
+			...(row[baseCol + 3] && { 'Номер': row[baseCol + 3] }),
+			...(row[baseCol + 4] && { 'Плательщик': row[baseCol + 4] }),
+			...(row[baseCol + 5] && { 'Организация': row[baseCol + 5] }),
+			...(genderCol !== undefined && row[genderCol] && { 'Пол': row[genderCol] }),
+			...(adultsCol !== undefined && row[adultsCol] && { 'ВЗР': row[adultsCol] }),
+			...(checkInCol !== undefined && row[checkInCol] && { 'Заезд': row[checkInCol] }),
+			...(checkOutCol !== undefined && row[checkOutCol] && { 'Выезд': row[checkOutCol] }),
+			...(nightsCol !== undefined && row[nightsCol] && { 'Сут.': row[nightsCol] }),
+			...(tariffCol !== undefined && row[tariffCol] && { tariff: row[tariffCol] }),
+			...(amountCol !== undefined && row[amountCol] && { amountPaid: row[amountCol] })
 		}
 
 		// Parse to typed booking

@@ -115,43 +115,43 @@ export interface EdelweissBooking {
  */
 export interface RawEdelweissBooking {
 	/** № */
-	'№': number | string | null
+	'№'?: number | string
 
 	/** Бронь */
-	'Бронь': number | string | null
+	'Бронь'?: number | string
 
 	/** Создано */
-	'Создано': string | null
+	'Создано'?: string
 
 	/** Номер */
-	'Номер': string | null
+	'Номер'?: string
 
 	/** Плательщик */
-	'Плательщик': string | null
+	'Плательщик'?: string
 
 	/** Организация */
-	'Организация': string | null
+	'Организация'?: string
 
 	/** Пол (column G, index 6) */
-	'Пол': string | null
+	'Пол'?: string
 
 	/** ВЗР - Взрослые (column H, index 7) */
-	'ВЗР': number | string | null
+	'ВЗР'?: number | string
 
 	/** Заезд (column L, index 11) */
-	'Заезд': string | null
+	'Заезд'?: string
 
 	/** Выезд (column M, index 12) */
-	'Выезд': string | null
+	'Выезд'?: string
 
 	/** Сут. (column N, index 13) */
-	'Сут.': number | string | null
+	'Сут.'?: number | string
 
 	/** Tariff (column P, index 15, no header) */
-	tariff: string | null
+	tariff?: string
 
 	/** Amount paid (column Q, index 16, no header) */
-	amountPaid: number | string | null
+	amountPaid?: number | string
 }
 
 /**

@@ -3,7 +3,7 @@
  * @param dateStr Date string in format DD.MM.YY (e.g., "05.11.25")
  * @returns Temporal.PlainDate object or undefined if parsing fails
  */
-export function parseDate(dateStr: string | null | undefined): Temporal.PlainDate | undefined {
+export function parseDate(dateStr: string | undefined): Temporal.PlainDate | undefined {
 	if (!dateStr || typeof dateStr !== 'string') {
 		return undefined
 	}

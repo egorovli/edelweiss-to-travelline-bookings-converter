@@ -58,9 +58,9 @@ export async function writeTravelLineBookings(
 				row.push(value.toISOString().replace('T', ' ').slice(0, 19))
 			} else if (
 				(column === 'Стоимость (*)' || column === 'Оплачено' || column === 'Валюта (*)') &&
-				(value === null || value === undefined)
+				value === undefined
 			) {
-				// Leave monetary columns and currency empty if no data (undefined/null)
+				// Leave monetary columns and currency empty if no data (undefined)
 				// This prevents Excel from interpreting them as 0 or showing currency when cost is empty
 				row.push(undefined)
 			} else {

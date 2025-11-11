@@ -12,7 +12,7 @@ export function parseBookingRow(raw: RawEdelweissBooking): EdelweissBooking {
 	}
 
 	// Parse row number (№)
-	if (raw['№'] !== null && raw['№'] !== undefined && raw['№'] !== '') {
+	if (raw['№'] !== undefined && raw['№'] !== '') {
 		const num = typeof raw['№'] === 'number' ? raw['№'] : Number.parseInt(String(raw['№']), 10)
 		if (!Number.isNaN(num)) {
 			result.rowNumber = num
@@ -20,7 +20,7 @@ export function parseBookingRow(raw: RawEdelweissBooking): EdelweissBooking {
 	}
 
 	// Parse booking ID (Бронь)
-	if (raw['Бронь'] !== null && raw['Бронь'] !== undefined && raw['Бронь'] !== '') {
+	if (raw['Бронь'] !== undefined && raw['Бронь'] !== '') {
 		const num =
 			typeof raw['Бронь'] === 'number' ? raw['Бронь'] : Number.parseInt(String(raw['Бронь']), 10)
 		if (!Number.isNaN(num)) {
@@ -61,7 +61,7 @@ export function parseBookingRow(raw: RawEdelweissBooking): EdelweissBooking {
 	}
 
 	// Parse adults (ВЗР)
-	if (raw['ВЗР'] !== null && raw['ВЗР'] !== undefined && raw['ВЗР'] !== '') {
+	if (raw['ВЗР'] !== undefined && raw['ВЗР'] !== '') {
 		const num =
 			typeof raw['ВЗР'] === 'number' ? raw['ВЗР'] : Number.parseInt(String(raw['ВЗР']), 10)
 		if (!Number.isNaN(num) && num > 0) {
@@ -82,7 +82,7 @@ export function parseBookingRow(raw: RawEdelweissBooking): EdelweissBooking {
 	}
 
 	// Parse nights (Сут.)
-	if (raw['Сут.'] !== null && raw['Сут.'] !== undefined && raw['Сут.'] !== '') {
+	if (raw['Сут.'] !== undefined && raw['Сут.'] !== '') {
 		const num =
 			typeof raw['Сут.'] === 'number' ? raw['Сут.'] : Number.parseInt(String(raw['Сут.']), 10)
 		if (!Number.isNaN(num) && num >= 0) {
@@ -106,7 +106,7 @@ export function parseBookingRow(raw: RawEdelweissBooking): EdelweissBooking {
 	}
 
 	// Parse amount paid (column Q, index 16)
-	if (raw.amountPaid !== null && raw.amountPaid !== undefined && raw.amountPaid !== '') {
+	if (raw.amountPaid !== undefined && raw.amountPaid !== '') {
 		const num =
 			typeof raw.amountPaid === 'number'
 				? raw.amountPaid
