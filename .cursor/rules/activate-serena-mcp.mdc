@@ -1,0 +1,3 @@
+# Always activate Serena MCP
+
+Before the first command in any AI-assisted coding session, run the Serena MCP activation step for this repository. This guarantees that project-aware tooling (symbol lookup, edits, tests) has full context and prevents mismatched workspaces. Skipping activation often leads to missing symbols or edits being applied to the wrong repo, so make it the first thing you do.
